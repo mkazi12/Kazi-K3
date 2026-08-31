@@ -14,15 +14,25 @@ class MultiHeadAttention(nn.Module):
         self.proj = nn.Linear(d_out, d_out)
         self.dropout=dropout
         
-        def forward (self, x):
-            batch_size, num_tokens, embed_dim = x.shape
+    def forward (self, x):
+        batch_size, num_tokens, embed_dim = x.shape
             
-            qkv = self.qkv(x)
+        qkv = self.qkv(x)
             
-            qkv = qkv.view(batch_size, num_tokens, 3, self.num_heads, self.head_dim)
+        qkv = qkv.view(batch_size, num_tokens, 3, self.num_heads, self.head_dim)
             
-            qkv = qkv.permute(2, 0, 3, 1, 4)
+        qkv = qkv.permute(2, 0, 3, 1, 4)
             
-            queries, keys, values = qkv
+        queries, keys, values = qkv
             
+        use_dropout = 0. if not self.training else self.dropout
+            
+        context_vec = nn.functional.scaled_dot_product_attention(queries, keys, values, attn_mask=None, dropout_p=use_dropout,is_causal=True)
+            
+        context_vec= context_vec.transpose(1,2).contiguous().view(batch_size, num_tokens, self.d_out)
+            
+        context_vec = self.proj(context_vec)
+            
+        return context_vec    
+                
                     
