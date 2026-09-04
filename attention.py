@@ -33,6 +33,4 @@ class MultiHeadAttention(nn.Module):
             
         context_vec = self.proj(context_vec)
             
-        return context_vec    
-                
-                    
+        return context_vec
