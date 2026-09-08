@@ -16,7 +16,7 @@ class LayerNorm(nn.Module):
         norm_x = (x-mean)/torch.sqrt(var+self.eps)
         return self.scale * norm_x + self.shift
     
-class GeLu(nn.Module)
+class GeLu(nn.Module):
     def __init__(self):
         super().__init__()
     
