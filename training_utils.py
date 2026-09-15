@@ -15,7 +15,7 @@ def generate(model, idx, max_new_tokens, context_size, temperature = 0.0, top_k=
     
     for i in range(max_new_tokens):
         idx_cond = idx[:, -context_size:]
-        with torch.no_grad:
+        with torch.no_grad():
             logits = model(idx_cond)
         logits = logits[:,-1,:]
         
@@ -54,7 +54,7 @@ def train_model(model, train_loader, val_loader, optimizer, device, num_epochs, 
         
         for input_batch, target_batch in train_loader:
             optimizer.zero_grad()
-            loss = calc_loss_batch(input, target_batch, model, device)
+            loss = calc_loss_batch(input_batch, target_batch, model, device)
             loss.backward()
             optimizer.step()
             tokens_seen += input_batch.numel()
@@ -197,7 +197,20 @@ def calc_loss_loader(data_loader, model, device, num_batches = None):
     return total_loss / num_batches
 
 
-def plot_losses():
-    # todo
-    return
+def plot_losses(epochs_seen, tokens_seen, train_losses, val_losses):
+    fig, ax1 = plt.subplots(figsize=(5,3))
     
+    ax1.plot(epochs_seen, train_losses, label="Training loss")
+    ax1.plot(epochs_seen, val_losses, linestyle="-.", label = "Validation loss")
+    ax1.set_xlabel("Epochs")
+    ax1.set_ylabel("Loss")
+    ax1.legend(loc="upper right")
+    ax1.xaxis.set_minor_locator(MaxNLocator(integer=True))
+    
+    ax2=ax1.twiny()
+    ax2.plot(tokens_seen, train_losses, alpha=0)
+    ax2.set_xlabel("Tokens seen")
+    
+    fig.tight_layout()
+    plt.savefig("loss-plot.pdf")
+    plt.show()

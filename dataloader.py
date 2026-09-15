@@ -4,9 +4,9 @@ import tiktoken
 
 class DatasetV1(Dataset):
     def __init__(self, txt,tokenizer,max_length,stride):
-        super.tokenizer=tokenizer
-        super.input_ids=[]
-        super.target_ids = []
+        self.tokenizer=tokenizer
+        self.input_ids=[]
+        self.target_ids = []
         
         token_ids = tokenizer.encode(txt,allowed_special={"<|endoftext|>"})
         

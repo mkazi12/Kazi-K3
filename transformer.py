@@ -11,8 +11,8 @@ class LayerNorm(nn.Module):
         
         
     def forward(self, x):
-        mean = x.mean(dim=1, keepdim=True)
-        var = x.var(dim=-1, keepdim=True, ubiased=False)
+        mean = x.mean(dim=-1, keepdim=True)
+        var = x.var(dim=-1, keepdim=True, unbiased=False)
         norm_x = (x-mean)/torch.sqrt(var+self.eps)
         return self.scale * norm_x + self.shift
     
@@ -43,7 +43,6 @@ class TransformerBlock(nn.Module):
         self.att = MultiHeadAttention(
             d_in = cfg["emb_dim"],
             d_out = cfg["emb_dim"],
-            context_length = cfg["context_length"],
             num_heads= cfg["n_heads"],
             dropout= cfg["drop_rate"],
             qkv_bias= cfg["qkv_bias"]
@@ -53,22 +52,22 @@ class TransformerBlock(nn.Module):
         self.norm2 = LayerNorm(cfg["emb_dim"])
         self.drop_resid = nn.Dropout(cfg["drop_rate"])
         
-        def forward(self, x):
-            # Shortcut for Attention
-            shortcut = x
-            x = self.norm1(x)
-            x = self.att(x)
-            x = self.drop_resid(x)
-            x = x + shortcut
+    def forward(self, x):
+        # Shortcut for Attention
+        shortcut = x
+        x = self.norm1(x)
+        x = self.att(x)
+        x = self.drop_resid(x)
+        x = x + shortcut
             
-            # Shortcut for Feed Forward
-            shortcut = x 
-            x = self.norm2(x)
-            x = self.ff(x)
-            x = self.drop_resid(x)
-            x = x + shortcut
-            
-            return x
+       # Shortcut for Feed Forward
+        shortcut = x 
+        x = self.norm2(x)
+        x = self.ff(x)
+        x = self.drop_resid(x)
+        x = x + shortcut
+        
+        return x
             
             
 class GPTModel(nn.Module):
@@ -86,17 +85,17 @@ class GPTModel(nn.Module):
         
         self.out_head=nn.Linear(cfg["emb_dim"], cfg["vocab_size"], bias=False)
         
-        def forward(self, in_idx):
-            batch_size, seq_len = in_idx.shape
-            tok_embeds = self.tok_emb(in_idx)
-            pos_embeds = self.pos_emb(torch.arange(seq_len, device= in_idx.device))
-            x = tok_embeds + pos_embeds
-            x=self.drop_emb(x)
-            x = self.trf_blocks(x)
-            x = self.final_norm(x)
-            logits = self.out_head(x)
+    def forward(self, in_idx):
+        batch_size, seq_len = in_idx.shape
+        tok_embeds = self.tok_emb(in_idx)
+        pos_embeds = self.pos_emb(torch.arange(seq_len, device= in_idx.device))
+        x = tok_embeds + pos_embeds
+        x = self.drop_emb(x)
+        x = self.trf_blocks(x)
+        x = self.final_norm(x)
+        logits = self.out_head(x)
             
-            return logits
+        return logits
         
 
 def generate_simple_text(model, idx, max_new_tokens, context_size):
@@ -109,11 +108,11 @@ def generate_simple_text(model, idx, max_new_tokens, context_size):
             logits = model(idx_cond)
             
             
-        logts = logits[:, -1, :]
+        logits = logits[:, -1, :]
         
         idx_next = torch.argmax(logits, dim = -1, keepdim=True)
         
         idx = torch.cat((idx, idx_next), dim = 1)
         
-        return idx
+    return idx
         
