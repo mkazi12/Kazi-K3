@@ -1,0 +1,333 @@
+KAZI K3 FIELD NOTES
+
+Kazi K3 is a local language-model workshop. It turns small experiments into visible systems. A researcher brings text, chooses an architecture, trains a model, studies the output, and measures the result. Every experiment begins with a question. Every result becomes evidence for the next question.
+
+The workshop follows a simple rhythm:
+observe the data,
+define the experiment,
+train the model,
+inspect the behavior,
+measure the system,
+record what changed.
+
+Small models make large ideas easier to see. Their limits appear quickly. Their mistakes are readable. Their training runs finish soon enough that a curious person can change one variable and try again. A compact model is not a substitute for a production model. It is a microscope for understanding one.
+
+THE FIRST EXPERIMENT
+
+Mara opened Kazi K3 and selected the training workspace. The checkpoint list was empty. The application did not pretend otherwise. It offered a clear next action: load a text corpus and train the first model.
+
+She chose a collection of technical notes. The text described attention, tokens, gradients, and cached inference. Before training, she read the configuration carefully.
+
+Context length controls how much recent text the model can examine at once.
+Embedding size controls the width of each internal token representation.
+Attention heads let the model examine several relationships in parallel.
+Transformer layers determine how many rounds of attention and transformation occur.
+Batch size controls how many training sequences contribute to one update.
+Training steps determine how many updates the optimizer performs.
+
+Mara changed only one setting: the number of layers. She named the checkpoint two-layer-baseline and started the run.
+
+The training loss fell gradually. The validation loss fell too, although not at exactly the same rate. That difference mattered. Training loss described how well the model fit examples used for optimization. Validation loss described how well the learned patterns transferred to held-out text.
+
+When the run ended, Kazi K3 saved the weights, vocabulary, architecture, seed, and metrics together. The checkpoint was more than a file full of numbers. It was a reproducible record of a decision.
+
+TOKENS AND CONTEXT
+
+A language model does not receive meaning directly. It receives tokens. In this workshop, the default tokenizer operates on characters. Each distinct character receives an integer identifier. A sentence becomes a sequence of integers, and the model learns to predict the next integer.
+
+Character tokenization keeps the pipeline visible. There is no hidden vocabulary service and no remote dependency. The tradeoff is sequence length. A word that might occupy one token in a subword tokenizer occupies several character tokens here.
+
+Consider the phrase:
+
+the cache remembers
+
+At the character level, spaces and letters are all part of the sequence. The model learns that q is often followed by u, that sentences often begin with capital letters, and that technical phrases have recurring structures. Over time, local patterns combine into longer patterns.
+
+Context is the model's working window. If the context length is sixty-four, the model can condition its next prediction on at most sixty-four recent characters. Text outside that window is invisible to the current prediction. Increasing context may help the model follow longer structures, but it also increases the cost of attention.
+
+ATTENTION
+
+Attention lets each position gather information from earlier positions. A query represents what the current position is looking for. Keys represent what earlier positions offer. Values contain the information that can be combined.
+
+The process can be described in five steps:
+one, project token representations into queries, keys, and values;
+two, compare each query with available keys;
+three, mask future positions so information cannot travel backward in time;
+four, normalize comparison scores into attention weights;
+five, combine values according to those weights.
+
+The causal mask is essential. During next-token training, the model must not look at the answer before making a prediction. If a future token leaks into the current representation, the loss may look excellent while the model learns nothing useful for generation.
+
+Multiple attention heads divide the representation into smaller channels. One head may respond strongly to nearby punctuation. Another may track repeated words. Another may connect a subject with a later verb. These interpretations are possibilities, not guarantees. The reliable fact is mathematical: each head learns a different projection and produces a different weighted combination.
+
+RESIDUAL PATHS AND NORMALIZATION
+
+Transformer blocks contain attention and feed-forward transformations, but information also travels through residual paths. A residual connection adds the block input to the block output. This gives gradients a direct route through deep networks and lets a transformation refine a representation instead of rebuilding it from nothing.
+
+Normalization keeps activation scales manageable. Kazi K3 uses a pre-normalized decoder block: normalize, transform, add the residual, normalize again, transform again, and add another residual.
+
+The feed-forward network operates independently at each sequence position. It expands the embedding, applies a nonlinear activation, and projects back to the original width. Attention mixes information across positions. The feed-forward network transforms the information within each position.
+
+Together they form a repeating pattern:
+communicate across tokens,
+transform each token,
+preserve a residual path,
+repeat.
+
+TRAINING
+
+Training begins by sampling short sequences from the corpus. For each input sequence, the target is the same sequence shifted by one position. If the input is "model", the target is "odel" followed by the next character in the source text.
+
+The model produces a score for every vocabulary character at every position. Cross-entropy loss compares those scores with the correct next characters. Backpropagation calculates how each parameter contributed to the error. AdamW converts the gradients into parameter updates.
+
+A stable training loop needs more than an optimizer call. It needs deterministic seeds, separate training and validation data, gradient clipping, periodic evaluation, and saved configuration. Without those details, a result is difficult to reproduce and difficult to trust.
+
+Gradient clipping limits the norm of the gradient vector. It does not guarantee perfect stability, but it reduces the damage from unusually large updates. Validation checks whether the model is learning patterns that extend beyond the batches it recently saw.
+
+Loss should be interpreted as a trend, not as a trophy. A lower number is useful only when the data split, tokenizer, model, and evaluation procedure are understood.
+
+DIALOGUE IN THE LAB
+
+"The training loss is falling," said Mara.
+
+"What is the validation loss doing?" asked Ishan.
+
+"It fell at first, but now it is nearly flat."
+
+"Then more training may improve memorization without improving generalization. Save this checkpoint before changing anything."
+
+"Should I add layers?"
+
+"Maybe. First decide what problem you are trying to solve. If the output loses structure because the context is too short, more layers may not help. If both losses remain high, the model may need more capacity or a better learning rate. Change one major variable at a time."
+
+"Why only one?"
+
+"Because an experiment should teach you something. If you change the data, architecture, optimizer, and seed together, a better result will not tell you which change mattered."
+
+Mara saved the run as baseline-a. In her notes she recorded the corpus, configuration, final losses, and one sample completion. The next run changed only the embedding size.
+
+GENERATION
+
+Generation starts with a prompt. The prompt becomes token identifiers and passes through the model. The final position produces scores for the next character. Greedy decoding selects the character with the highest score. Sampling converts the scores into probabilities and draws a character from the resulting distribution.
+
+Temperature adjusts the sharpness of that distribution. A low temperature favors the most likely characters. A higher temperature spreads probability across more alternatives. Temperature does not add knowledge. It changes how boldly the model explores what it already learned.
+
+Top-k sampling keeps only the k highest-scoring candidates before sampling. This can prevent extremely unlikely characters from disrupting a completion. If k is too small, output may become repetitive. If k is too large, the filter has little effect.
+
+The seed controls random sampling. Reusing a seed with the same model, prompt, and settings makes comparisons easier. A useful generation review includes the prompt, checkpoint, temperature, top-k value, seed, and output.
+
+Greedy generation is especially useful for correctness checks because it is deterministic. If two mathematically equivalent inference paths produce different greedy tokens, the implementation deserves investigation.
+
+THE CACHE
+
+Autoregressive generation produces one token at a time. Without a cache, each step sends the complete prefix through every transformer layer. The first generated token examines the prompt. The second examines the prompt plus one token. The third examines the prompt plus two tokens. Much of that work repeats.
+
+A key-value cache stores attention keys and values from previous positions. The prompt is processed once. After that, each generation step projects only the newest token and combines it with the stored history.
+
+The uncached path asks:
+what does every token in the prefix compute now?
+
+The cached path asks:
+what does the newest token compute using the history already stored?
+
+Caching changes the execution strategy, not the intended model result. For greedy decoding, cached and uncached outputs should match token for token. Kazi K3 checks this before displaying a speedup. Performance without correctness is not an optimization.
+
+BENCHMARK PRACTICE
+
+A trustworthy benchmark begins with a defined workload. Record the prompt length, generated token count, model size, device, software version, warmup count, and repetition count.
+
+Warmup runs reduce distortion from one-time initialization. Repeated runs reveal normal timing variation. Median latency is often more robust than a single timing because one slow interruption has less influence.
+
+Tokens per second describes throughput for the measured generation segment. It is useful only when compared under the same workload. A result from a tiny model on a short prompt should not be presented as the serving speed of a production-scale language model.
+
+The benchmark report should answer four questions:
+What ran?
+Where did it run?
+Did both paths produce the same output?
+How large was the measured difference?
+
+EXPERIMENT LOG: MORNING
+
+Experiment name: baseline-small
+Corpus: field notes
+Context length: sixty-four
+Embedding width: sixty-four
+Attention heads: four
+Transformer layers: two
+Goal: establish a reproducible baseline
+
+Observation: training and validation loss decreased together during the early run.
+Interpretation: the model learned recurring character and phrase patterns without immediate evidence of severe overfitting.
+Next action: hold the data and seed constant, then increase the embedding width.
+
+EXPERIMENT LOG: AFTERNOON
+
+Experiment name: wider-embedding
+Change from baseline: embedding width increased
+Goal: test whether additional representation capacity lowers validation loss
+
+Observation: training took longer per step. Validation loss improved slightly. Generated samples remained inconsistent across long sentences.
+Interpretation: added width helped local prediction, but the short context still limited long-range structure.
+Next action: restore the original width and test a longer context window.
+
+EXPERIMENT LOG: EVENING
+
+Experiment name: longer-context
+Change from baseline: context length increased
+Goal: test whether longer context improves paragraph structure
+
+Observation: each step required more computation. Samples repeated fewer sentence openings and preserved section style for longer spans.
+Interpretation: the corpus contained patterns that benefited from a longer visible history.
+Next action: measure cached generation with the new context length.
+
+A SHORT STORY ABOUT A MODEL
+
+At midnight the laboratory was quiet except for cooling fans and the soft click of keys. A small model waited in memory. It had no name for the room, no memory of the afternoon, and no plan for the next sentence. It knew only the prompt and the patterns compressed into its parameters.
+
+Mara typed: "Every experiment begins with"
+
+The model continued: "a question."
+
+She smiled, not because the sentence was surprising, but because it was evidence. The corpus repeated that structure. The tokenizer represented it. The optimizer found it. The checkpoint preserved it. The generation path recovered it.
+
+Then she increased the temperature and tried again. The model produced a stranger line. Some words fit, others wandered. That output was evidence too. It showed the boundary between learned structure and uncertain continuation.
+
+Mara did not ask whether the model was intelligent. She asked better engineering questions. Which patterns were stable? Which settings changed the output? Which costs grew with context? Which results could another person reproduce?
+
+By morning, the experiment log contained no dramatic claim. It contained configurations, measurements, samples, and next steps. That was enough. Good systems are built from evidence accumulated carefully.
+
+DATA QUALITY
+
+A model learns the regularities and irregularities of its corpus. Repeated spelling errors become patterns. Inconsistent formatting becomes a distribution. Duplicated passages receive extra weight. Missing topics cannot be recovered through clever sampling.
+
+Useful corpus preparation includes:
+confirming the file uses a consistent encoding,
+removing accidental binary content,
+checking for extreme duplication,
+reviewing private or sensitive information,
+preserving structure that the model should learn,
+documenting where the text came from.
+
+Cleaning does not mean removing every unusual feature. If code, dialogue, lists, or headings are part of the intended task, their structure belongs in the corpus. The goal is deliberate data, not uniform data.
+
+A locally trained model can still expose private information if the corpus contains it. Local execution reduces network exposure, but it does not remove the responsibility to handle data carefully. Do not train on secrets, credentials, private messages, or personal records without appropriate permission and safeguards.
+
+REPRODUCIBILITY
+
+Reproducibility begins before training. Record the data version, random seed, model configuration, optimizer settings, software version, and device. Save metrics in a structured format. Keep output samples alongside the settings that produced them.
+
+Random seeds control several sources of variation, but exact numerical reproduction can still depend on hardware and software kernels. A reproducible report states the environment rather than assuming all machines behave identically.
+
+Versioned checkpoints protect the history of an investigation. Names such as final-model and final-model-new are ambiguous. Names such as context64-layer2-seed42 communicate useful facts. A separate experiment note can preserve the complete story.
+
+FAILURE MODES
+
+If training loss does not decrease, inspect the learning rate, data pipeline, targets, and gradient flow.
+
+If training loss decreases while validation loss rises, reduce overfitting through earlier stopping, more varied data, regularization, or a smaller model.
+
+If output contains unknown prompt characters, use characters present in the training vocabulary or train on a broader corpus.
+
+If generation becomes repetitive, examine corpus duplication, temperature, top-k filtering, model capacity, and training duration.
+
+If cached and uncached outputs differ under greedy decoding, stop the benchmark and inspect position handling, cache updates, causal masks, and model state.
+
+If performance results vary widely, add warmups, increase repetitions, close competing workloads, and report the distribution rather than choosing the best run.
+
+If a checkpoint will not load, confirm its format version and verify that it was produced by a compatible model implementation.
+
+DESIGN PRINCIPLES
+
+Kazi K3 favors visible mechanisms over hidden magic.
+
+It keeps experiments local by default.
+It saves configuration with model weights.
+It treats correctness as a prerequisite for speed.
+It shows empty states instead of inventing results.
+It separates training, generation, and benchmarking into focused workspaces.
+It makes the next action clear.
+It keeps advanced controls available without making the first run confusing.
+
+The interface is dark, quiet, and technical. Bright green marks the primary action and successful verification. Purple distinguishes the uncached benchmark path. Labels are concise. Metrics remain attached to the experiment that produced them.
+
+The product should help a learner move from curiosity to evidence. It should not hide important limitations behind decoration.
+
+QUESTIONS FOR A REVIEW
+
+What corpus trained this checkpoint?
+What does one token represent?
+How long is the context window?
+Which configuration changed since the baseline?
+Did validation loss improve?
+Are generation settings recorded?
+Do cached and uncached greedy outputs match?
+What hardware produced the benchmark?
+How many repetitions were measured?
+Can another person repeat the run?
+
+Answers turn a demonstration into an engineering project.
+
+THE SECOND DIALOGUE
+
+"The cached path is faster," said Ishan.
+
+"How much faster?" asked Mara.
+
+"Almost twice as fast in this run."
+
+"On what model and workload?"
+
+"A compact two-layer model, forty-eight prompt tokens, sixteen generated tokens, CPU execution, ten repetitions. The median cached latency was lower."
+
+"Did the outputs match?"
+
+"Yes, token for token."
+
+"Then write exactly that. Do not turn one small benchmark into a universal claim."
+
+"The narrower claim sounds less impressive."
+
+"It is more impressive because it is defensible."
+
+LOCAL FIRST
+
+Local-first software keeps the primary workflow on the user's machine. The corpus does not need to leave the computer. Training does not require an external model service. Checkpoints remain ordinary local files. The application can function without an account.
+
+This architecture improves privacy and makes the system easier to inspect. It also gives the user responsibility for compute, storage, backups, and access control. Local-first is a product choice with tradeoffs, not a magical guarantee.
+
+The desktop application contains a user interface and a localhost backend. The interface sends experiment requests to that backend. The backend trains models, loads checkpoints, generates text, and runs benchmarks. When the desktop window closes, the private server stops.
+
+The command-line interface uses the same underlying functions. That shared core prevents the desktop and terminal workflows from becoming two different products with different behavior.
+
+FROM DEMO TO PROJECT
+
+A demonstration proves that one path works once. A project defines repeatable workflows, validates inputs, handles errors, records results, includes tests, and explains its boundaries.
+
+Kazi K3 turns model components into a project by connecting them through an experiment lifecycle. A corpus becomes tokens. Tokens become batches. Batches train weights. Weights become checkpoints. Checkpoints generate samples. Samples and benchmarks become evidence.
+
+The lifecycle is the product:
+data to experiment,
+experiment to checkpoint,
+checkpoint to behavior,
+behavior to measurement,
+measurement to the next experiment.
+
+FINAL NOTES
+
+Start small enough to finish.
+Save the baseline before improving it.
+Change one major variable at a time.
+Read validation metrics, not only training metrics.
+Record generation settings with every sample.
+Verify correctness before celebrating speed.
+State what the benchmark measured.
+Treat the corpus as part of the model.
+Keep private data out of experiments unless its use is authorized.
+Prefer a precise result over a dramatic claim.
+
+Every experiment begins with a question.
+Every checkpoint preserves a decision.
+Every benchmark needs a correctness check.
+Every useful result suggests the next experiment.
+
+Kazi K3 makes that cycle visible.

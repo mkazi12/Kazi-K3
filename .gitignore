@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+build/
+dist/
+*.spec
+
+artifacts/*.pt
+artifacts/*.pth
+artifacts/dist/
+artifacts/*package*/
+artifacts/.kazi_uploads/
+
+.test-tmp*/

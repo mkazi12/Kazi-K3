@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Train, generate, and benchmark a GPT-style model locally.">
+  <title>Kazi K3</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+
+  <aside class="sidebar">
+    <a class="brand" href="#top" aria-label="Kazi K3 home">
+      <span class="brand-mark">K3</span>
+      <span><strong>Kazi</strong><small>K3 Studio</small></span>
+    </a>
+    <nav class="nav" aria-label="Workspace">
+      <button class="nav-item active" data-view="train"><span>01</span> Train</button>
+      <button class="nav-item" data-view="generate"><span>02</span> Generate</button>
+      <button class="nav-item" data-view="benchmark"><span>03</span> Benchmark</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="status-dot"></div>
+      <div><span class="eyebrow">Runtime</span><strong id="runtime-device">Connecting…</strong></div>
+    </div>
+  </aside>
+
+  <main id="top">
+    <header class="topbar">
+      <div>
+        <p class="kicker">LOCAL TRANSFORMER WORKBENCH</p>
+        <h1>Make the model <em>measurable.</em></h1>
+        <p class="lede">Train a compact GPT, inspect its behavior, and prove the value of KV caching—all on your machine.</p>
+      </div>
+      <div class="runtime-card">
+        <div class="pulse"></div>
+        <div><span>Engine online</span><strong id="torch-version">PyTorch</strong></div>
+      </div>
+    </header>
+
+    <section class="stats" aria-label="Project overview">
+      <article><span class="stat-label">Architecture</span><strong>Decoder-only</strong><small>Masked self-attention</small></article>
+      <article><span class="stat-label">Inference</span><strong>KV cached</strong><small>Incremental decoding</small></article>
+      <article><span class="stat-label">Checkpoints</span><strong id="checkpoint-count">0</strong><small>Available locally</small></article>
+      <article><span class="stat-label">Privacy</span><strong>100% local</strong><small>No cloud transfer</small></article>
+    </section>
+
+    <section class="workspace view active" id="view-train">
+      <div class="section-heading">
+        <div><span class="step-number">01</span><h2>Train a model</h2></div>
+        <p>Turn a UTF-8 corpus into a reproducible GPT checkpoint.</p>
+      </div>
+      <div class="grid train-grid">
+        <article class="panel corpus-panel">
+          <div class="panel-head">
+            <div><span class="eyebrow">DATASET</span><h3>Training corpus</h3></div>
+            <button class="text-button" id="load-demo">Load demo ↗</button>
+          </div>
+          <label class="file-drop" id="corpus-file-drop" for="corpus-file" aria-live="polite">
+            <input id="corpus-file" type="file" accept=".txt,text/plain">
+            <span class="upload-icon" id="corpus-file-icon">↑</span>
+            <span class="file-drop-copy">
+              <strong id="corpus-file-title">Drop a text file</strong>
+              <small id="corpus-file-detail">or click to browse</small>
+            </span>
+          </label>
+          <textarea id="corpus" rows="12" placeholder="Paste your training text here…" spellcheck="false"></textarea>
+          <div class="textarea-meta"><span id="corpus-count">0 characters</span><span>UTF-8 text</span></div>
+        </article>
+
+        <article class="panel config-panel">
+          <div class="panel-head"><div><span class="eyebrow">CONFIGURATION</span><h3>Experiment controls</h3></div><span class="chip">REPRODUCIBLE</span></div>
+          <div class="field wide"><label for="model-name">Checkpoint name</label><input id="model-name" value="tiny-gpt" autocomplete="off"></div>
+          <div class="field-grid">
+            <div class="field"><label for="steps">Training steps</label><input id="steps" type="number" value="100" min="1"></div>
+            <div class="field"><label for="batch-size">Batch size</label><input id="batch-size" type="number" value="16" min="1"></div>
+            <div class="field"><label for="context-length">Context</label><input id="context-length" type="number" value="64" min="2"></div>
+            <div class="field"><label for="embedding-dim">Embedding</label><input id="embedding-dim" type="number" value="64" min="4"></div>
+            <div class="field"><label for="num-heads">Heads</label><input id="num-heads" type="number" value="4" min="1"></div>
+            <div class="field"><label for="num-layers">Layers</label><input id="num-layers" type="number" value="2" min="1"></div>
+            <div class="field"><label for="learning-rate">Learning rate</label><input id="learning-rate" type="number" value="0.0003" step="0.0001"></div>
+            <div class="field"><label for="seed">Random seed</label><input id="seed" type="number" value="42"></div>
+          </div>
+          <button class="primary-button" id="train-button"><span>Start training</span><b>→</b></button>
+        </article>
+      </div>
+      <article class="panel job-panel hidden" id="train-job">
+        <div class="job-copy"><span class="job-icon" id="train-job-icon" aria-hidden="true">↻</span><div><h3 id="train-job-title">Training model</h3><p id="train-job-message">Preparing the experiment…</p></div></div>
+        <div class="progress-track"><div id="train-progress"></div></div>
+        <div class="metric-row"><span>Train loss <strong id="train-loss">—</strong></span><span>Validation loss <strong id="validation-loss">—</strong></span></div>
+      </article>
+    </section>
+
+    <section class="workspace view" id="view-generate">
+      <div class="section-heading">
+        <div><span class="step-number">02</span><h2>Generate text</h2></div>
+        <p>Explore a trained checkpoint with controlled sampling.</p>
+      </div>
+      <div class="grid generate-grid">
+        <article class="panel">
+          <div class="panel-head"><div><span class="eyebrow">PROMPT</span><h3>Generation setup</h3></div><span class="chip accent">KV CACHE ON</span></div>
+          <div class="field wide"><label for="generate-checkpoint">Checkpoint</label><select id="generate-checkpoint"></select></div>
+          <div class="field wide"><label for="prompt">Starting text</label><textarea id="prompt" rows="7" placeholder="Enter a prompt using characters from the training corpus…">The cache </textarea></div>
+          <div class="range-grid">
+            <div class="field"><label for="new-tokens">New tokens <output id="new-tokens-output">40</output></label><input id="new-tokens" type="range" min="1" max="64" value="40"></div>
+            <div class="field"><label for="temperature">Temperature <output id="temperature-output">0.8</output></label><input id="temperature" type="range" min="0" max="1.5" step="0.1" value="0.8"></div>
+          </div>
+          <div class="field-grid compact">
+            <div class="field"><label for="top-k">Top-k</label><input id="top-k" type="number" min="1" placeholder="Disabled"></div>
+            <label class="toggle"><input id="use-cache" type="checkbox" checked><span></span><b>Use KV cache</b></label>
+          </div>
+          <button class="primary-button" id="generate-button"><span>Generate completion</span><b>✦</b></button>
+        </article>
+        <article class="panel output-panel">
+          <div class="panel-head"><div><span class="eyebrow">MODEL OUTPUT</span><h3>Completion</h3></div><button class="icon-button" id="copy-output" title="Copy output">□</button></div>
+          <div class="output-box empty" id="generated-output"><span>Your model’s completion will appear here.</span></div>
+          <div class="output-meta"><span id="generation-status">Ready</span><span id="generation-count">0 characters</span></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="workspace view" id="view-benchmark">
+      <div class="section-heading">
+        <div><span class="step-number">03</span><h2>Benchmark inference</h2></div>
+        <p>Compare full-prefix recomputation with incremental KV caching.</p>
+      </div>
+      <div class="grid benchmark-grid">
+        <article class="panel">
+          <div class="panel-head"><div><span class="eyebrow">WORKLOAD</span><h3>Benchmark setup</h3></div><span class="chip">GREEDY PARITY</span></div>
+          <div class="field wide"><label for="benchmark-checkpoint">Checkpoint</label><select id="benchmark-checkpoint"></select></div>
+          <div class="field-grid">
+            <div class="field"><label for="prompt-length">Prompt tokens</label><input id="prompt-length" type="number" value="32" min="1"></div>
+            <div class="field"><label for="benchmark-tokens">Generated tokens</label><input id="benchmark-tokens" type="number" value="16" min="1"></div>
+            <div class="field"><label for="repeats">Repetitions</label><input id="repeats" type="number" value="5" min="1"></div>
+            <div class="field"><label for="warmups">Warmups</label><input id="warmups" type="number" value="1" min="0"></div>
+          </div>
+          <div class="note"><span>✓</span><p>The benchmark fails closed if cached and uncached greedy outputs differ.</p></div>
+          <button class="primary-button" id="benchmark-button"><span>Run benchmark</span><b>↗</b></button>
+        </article>
+        <article class="panel results-panel">
+          <div class="panel-head"><div><span class="eyebrow">RESULTS</span><h3>Decoder performance</h3></div><span class="match-badge" id="match-badge">Awaiting run</span></div>
+          <div class="speedup"><span>Observed speedup</span><strong id="speedup-value">—</strong><small id="benchmark-device">Run a benchmark to compare</small></div>
+          <div class="bar-chart">
+            <div class="bar-row"><div><span>Full prefix</span><strong id="uncached-latency">—</strong></div><div class="bar-track"><div class="bar uncached" id="uncached-bar"></div></div><small id="uncached-throughput">— tok/s</small></div>
+            <div class="bar-row"><div><span>KV cached</span><strong id="cached-latency">—</strong></div><div class="bar-track"><div class="bar cached" id="cached-bar"></div></div><small id="cached-throughput">— tok/s</small></div>
+          </div>
+          <p class="result-foot" id="benchmark-summary">Median latency across repeated local measurements.</p>
+        </article>
+      </div>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <footer><span>Kazi K3</span><span>Local-first · Reproducible · Inspectable</span></footer>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

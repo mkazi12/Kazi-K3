@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kazi-k3"
+version = "0.1.0"
+description = "Kazi K3: train, generate with, and benchmark a GPT-style transformer"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+dependencies = ["torch>=2.2"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Education",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+dev = ["numpy>=1.26", "pytest>=8", "ruff>=0.8"]
+desktop = ["pywebview>=5.4,<7"]
+packaging = ["pyinstaller>=6.10"]
+
+[project.scripts]
+kazi-k3-cli = "llms_from_scratch.lab:main"
+
+[project.gui-scripts]
+kazi-k3 = "llms_from_scratch.desktop:main"
+
+[tool.setuptools]
+packages = [
+  "llms_from_scratch",
+  "llms_from_scratch.examples",
+  "llms_from_scratch.kv_cache",
+  "llms_from_scratch.web",
+]
+
+[tool.setuptools.package-dir]
+llms_from_scratch = "."
+
+[tool.setuptools.package-data]
+llms_from_scratch = ["examples/*.txt", "web/*.html", "web/*.css", "web/*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
